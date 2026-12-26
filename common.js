@@ -315,6 +315,35 @@ function update_globals_infos(flight) {
     document.getElementById('max_vertical_speed').innerHTML = flight.flight_info.max_vertical_speed.toPrecision(2) + "m/s";
     document.getElementById('elevation_max').innerHTML = flight.flight_info.elevation_max.toFixed(0) + "m";
     document.getElementById('over_takeoff_elevation').innerHTML = flight.flight_info.elevation_over_start.toFixed(0) + "m";
+
+    const score = flight.flight_info.score;
+    const glideIndex = flight.flight_info.glideIndex;
+    let tierClass = 'score-tier-low';
+    if (score.total >= 70) tierClass = 'score-tier-top';
+    else if (score.total >= 40) tierClass = 'score-tier-good';
+    else if (score.total >= 15) tierClass = 'score-tier-mid';
+
+    document.getElementById('score_widget_cell').innerHTML = `
+        <div class="score-widget">
+            <div class="score-header">
+                <span class="score-badge ${tierClass}">${score.total}/100</span>
+                <span class="score-glide">Glide ${glideIndex}x</span>
+            </div>
+            <div class="score-bar">
+                <span class="seg-maintien" style="width:${score.maintien}%"></span>
+                <span class="seg-thermique" style="width:${score.thermique}%"></span>
+                <span class="seg-extraction" style="width:${score.extraction}%"></span>
+                <span class="seg-xc" style="width:${score.xc}%"></span>
+            </div>
+            <div class="score-tooltip">
+                <div class="score-tooltip-title">Score : ${score.total}/100 · Glide ${glideIndex}x</div>
+                <div class="score-tooltip-row"><span><span class="score-dot maintien"></span>Maintien</span><strong>${score.maintien}/35</strong></div>
+                <div class="score-tooltip-row"><span><span class="score-dot thermique"></span>Thermique</span><strong>${score.thermique}/30</strong></div>
+                <div class="score-tooltip-row"><span><span class="score-dot extraction"></span>Extraction</span><strong>${score.extraction}/20</strong></div>
+                <div class="score-tooltip-row"><span><span class="score-dot xc"></span>XC</span><strong>${score.xc}/15</strong></div>
+            </div>
+        </div>
+    `;
 }
 
 /* =========================================================================================================== */
@@ -425,6 +454,7 @@ async function update_map(flight) {
     user_message.style.visibility = 'visible';
     await new Promise(resolve => setTimeout(resolve, 100)); // Give time to refresh display
     flight.process_flight_info();
+    flight.process_flight_score();
     user_message.style.visibility = 'hidden';
 
     if(! flight.paragliding_info[0].terrain_elevation) {
@@ -512,6 +542,9 @@ function refresh_map(selectedFlight) {
             }).addTo(map);
         var zoom_control_container = zoom_control.getContainer();
         zoom_control_container.id = "zoom_control";
+
+        // Add measure tool once per map instance
+        window.createMeasureTool(map);
     }   
     // create a layer control with any base maps; overlays added later
     layerControl = L.control.layers(baseMaps).addTo(map);
@@ -601,9 +634,6 @@ function refresh_map(selectedFlight) {
     cursor.addTo(map);
 
     // var autorize_map_mousemove = true;
-
-    // Add measure tool 
-    window.createMeasureTool(map);
 
     if (!map_events_created) {
         map_events_created = true;

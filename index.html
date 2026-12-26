@@ -11,14 +11,15 @@
 	<script src='https://cdn.plot.ly/plotly-2.27.0.min.js'></script>
 	<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
 		integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-	<script src="common.js"></script>
-	<script src="bundle.js"></script>
+	<script src="https://unpkg.com/gpxparser@3.0.8/dist/GPXParser.min.js"></script>
 
 	<script src="https://cesium.com/downloads/cesiumjs/releases/1.116/Build/Cesium/Cesium.js"></script>
   	<link href="https://cesium.com/downloads/cesiumjs/releases/1.116/Build/Cesium/Widgets/widgets.css" rel="stylesheet">
 
 	<link rel="stylesheet" href="measure.css"/>
 	<script src="measure.js"></script>    
+
+	<script src="common.js"></script>
 </head>
 
 <body>
@@ -175,6 +176,12 @@
 				<td>max takeoff elevation</td>
 				<td id="over_takeoff_elevation">----</td>
 			</tr>
+			<tr class="line_title">
+				<td colspan="2">SCORE</td>
+			</tr>
+			<tr>
+				<td colspan="2" id="score_widget_cell">----</td>
+			</tr>
 		</table>
 	</div>
 	<div id="user_message">Processing data...</div>
@@ -201,7 +208,9 @@
 		<div id="point_info_bearing">----</div>
 	</div>
 
-	<script>
+	<script type="module">
+		import { Flight } from './flight.js';
+
 		// Synchronous get request
 		async function get(address) {
 			const response = await fetch(address);
@@ -212,12 +221,12 @@
 			return data.elevations;
 		}
 
-		// Get terrain elevation
+		// Get terrain elevation (exposed globally for common.js)
 		async function get_terrain_elevation(locations) {
 			let elevations;
 			try {
 				let elevations_requests = [];
-				for (i in locations) {
+				for (let i in locations) {
 					elevations_requests[i] = await get('https://data.geopf.fr/altimetrie/1.0/calcul/alti/rest/elevation.json?' + locations[i] + '&resource=ign_rge_alti_wld&zonly=true');
 					await new Promise(resolve => setTimeout(resolve, 200));  // Max 5 requests per second
 				}
@@ -228,25 +237,25 @@
 			}
 			return elevations;
 		}
+		window.get_terrain_elevation = get_terrain_elevation;
 
 		/* =========================================================================================================== */
 		/* =================================================== Main ================================================== */
 		/* =========================================================================================================== */
-		// Global data for multi-track support
-		var file_name = null;
-		var flights = [];
-		var active_flight = null; // selected track whose stats are shown
+		// Global data for multi-track support (shared with common.js and inline HTML handlers)
+		let file_name = null;
+		window.active_flight = null; // selected track whose stats are shown
 
 		// helper to load a single file into a Flight and update map
 		function loadFileContent(content, name) {
 			let flight = new Flight("flight");
 			flight.load_file(content, name);
-			flights.push(flight);
+			window.flights.push(flight);
 			// if this is the first track we load, make it active; otherwise keep current selection
-			if (flights.length === 1) {
-				active_flight = flight;
+			if (window.flights.length === 1) {
+				window.active_flight = flight;
 			}
-			if(typeof map !== 'undefined' && map !== null) {
+			if(typeof window.map !== 'undefined' && window.map !== null) {
 				update_map(flight);
 			} else {
 				view_3D_cmd();
@@ -309,8 +318,8 @@
 			event.target.value = '';
 		});
 		
-		// Create map (global variable defined in common.js)
-		map = L.map('map', {
+		// Create map (global variable used by common.js)
+		window.map = L.map('map', {
 			center: [47.00068424459144, 2.5548502515601577],
 			zoom: 6,
 			layers: [GeoportailFrance_plan],
@@ -318,12 +327,12 @@
 		});
 		L.control.zoom({
 			position: 'topright'
-		}).addTo(map);
+		}).addTo(window.map);
 
 		// empty overlay control; tracks will be added later
-		layerControl = L.control.layers(baseMaps, overlays).addTo(map);
+		window.layerControl = L.control.layers(baseMaps, overlays).addTo(window.map);
 
-		window.createMeasureTool(map);
+		window.createMeasureTool(window.map);
 	</script>
 </body>
 
