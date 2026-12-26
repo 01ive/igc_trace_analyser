@@ -312,19 +312,19 @@ export class Flight {
         this.flight_info.elevation_stop = this.paragliding_info[this.flight_info.number_of_point-1].gpsAltitude;
     }
 
-    process_flight_score() {
+    static compute_score(flight_info) {
         // 1. Durée en secondes
-        const [h, m, s] = (this.flight_info.duration || "00:00:00").split(':').map(Number);
+        const [h, m, s] = (flight_info.duration || "00:00:00").split(':').map(Number);
         const durationSec = (h || 0) * 3600 + (m || 0) * 60 + (s || 0);
 
         // Dénivelé net (plafonné à min 250m pour éviter l'explosion si repose au déco)
-        const netDrop = Math.max(Number(this.flight_info.high) || 350, 250);
+        const netDrop = Math.max(Number(flight_info.high) || 350, 250);
 
         // Filtre anti-glitch GPS (ex: SIV #127 où max_vertical_speed = 78 m/s)
-        const isGlitch = (Number(this.flight_info.max_vertical_speed) || 0) > 30;
-        const gain = isGlitch ? 0 : (Number(this.flight_info.elevation_total) || 0);
-        const overStart = isGlitch ? 0 : (Number(this.flight_info.elevation_over_start) || 0);
-        const maxDistKm = (Number(this.flight_info.distance_max_from_start) || 0) / 1000;
+        const isGlitch = (Number(flight_info.max_vertical_speed) || 0) > 30;
+        const gain = isGlitch ? 0 : (Number(flight_info.elevation_total) || 0);
+        const overStart = isGlitch ? 0 : (Number(flight_info.elevation_over_start) || 0);
+        const maxDistKm = (Number(flight_info.distance_max_from_start) || 0) / 1000;
 
         // A. Score de Maintien (sur 35 pts) : Ratio Durée réelle / Durée théorique d'un plouf à -1.15 m/s
         const glideIndex = (durationSec * 1.15) / netDrop; // 1.0 = plouf standard
@@ -342,13 +342,22 @@ export class Flight {
 
         const totalScore = Math.round(airtimeScore + climbScore + ceilingScore + xcScore);
 
-        this.flight_info.score = {};
-        this.flight_info.score.maintien = Math.round(airtimeScore);
-        this.flight_info.score.thermique = Math.round(climbScore);
-        this.flight_info.score.extraction = Math.round(ceilingScore);
-        this.flight_info.score.xc = Math.round(xcScore);
-        this.flight_info.score.total = totalScore;
-        this.flight_info.glideIndex = glideIndex.toFixed(1); // Ex: "2.4x" (2.4 fois le temps d'un plouf)
+        return {
+            score: {
+                maintien: Math.round(airtimeScore),
+                thermique: Math.round(climbScore),
+                extraction: Math.round(ceilingScore),
+                xc: Math.round(xcScore),
+                total: totalScore
+            },
+            glideIndex: glideIndex.toFixed(1) // Ex: "2.4" (2.4 fois le temps d'un plouf)
+        };
+    }
+
+    process_flight_score() {
+        const { score, glideIndex } = Flight.compute_score(this.flight_info);
+        this.flight_info.score = score;
+        this.flight_info.glideIndex = glideIndex;
     }
 }
 
