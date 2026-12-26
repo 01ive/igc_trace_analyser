@@ -1,7 +1,4 @@
-(function(window) {
-    "use strict";
-
-    const MANUFACTURERS = [
+const MANUFACTURERS = [
         { "name": "Aircotec", "long": "ACT", "short": "I" },
         { "name": "Cambridge Aero Instruments", "long": "CAM", "short": "C" },
         { "name": "ClearNav Instruments", "long": "CNI", "short": null },
@@ -475,6 +472,5 @@
         return IGCParser;
     }());
 
-    // Expose l'objet complet (avec .parse) sur window.IGCParser
-    window.IGCParser = IGCParser;
-})(window);
+export { IGCParser };
+export default IGCParser;

@@ -38,7 +38,7 @@ function s_to_time(s) {
 }
 
 // Main class
-class ParaglidingPoint {  
+export class ParaglidingPoint {  
   constructor(object) {
     for(let item in object) {
       this[item] = object[item];
@@ -249,4 +249,4 @@ class ParaglidingPoint {
   }
 }
 
-window.ParaglidingPoint = ParaglidingPoint;
+export default ParaglidingPoint;

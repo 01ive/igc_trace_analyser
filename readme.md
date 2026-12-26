@@ -10,7 +10,7 @@ This project allows to read *.IGC files and to analyse flight data such as speed
 
 ### Localy
 
-Just download this project (<> CODE / Dwoload ZIP) and open **index.html** with your webbrowser.
+Download this project and serve it with a local HTTP server (required for ES modules), for example `python3 -m http.server`, then open `http://localhost:8000` in your browser.
 
 ## User manual
 
@@ -22,10 +22,11 @@ Move mous cursor on top of graph or carto to analyse the trace.
 This application relies mainly on
 * [leaflet](https://leafletjs.com/) for interactive map.
 * [plotly](https://plotly.com/) for graphs.
+* [gpxparser](https://github.com/Luuka/GPXParser.js) for GPX files.
 
-Thanks to [browserify](https://browserify.org/), it embeddeds nodejs modules:
-* [igc-parser](https://github.com/Turbo87/igc-parser#readme)
-* [flight-recorder-manufacturers](https://github.com/Turbo87/flight-recorder-manufacturers)
+It also integrates browser-ready adaptations of:
+* [igc-parser](https://github.com/Turbo87/igc-parser#readme) (`igc-parser.js`)
+* [flight-recorder-manufacturers](https://github.com/Turbo87/flight-recorder-manufacturers) (included in `igc-parser.js`)
 
 ## Licences
 

@@ -1,3 +1,6 @@
+import { IGCParser } from './igc-parser.js';
+import { ParaglidingPoint } from './geoparagliding.js';
+
 function convert_gps_coordinates(lat, lon) {
     let lat_deg = Math.floor(lat);
     let lat_min_float = (lat - lat_deg) * 60;
@@ -25,7 +28,7 @@ function convert_time(time) {
     return time_list.join('');
 }
 
-class Flight {
+export class Flight {
     constructor(name) {
         this.file_name = null;
         this.file_format = null;
@@ -210,7 +213,7 @@ class Flight {
     }
 
     load_gpx_file(file_content) {
-        var gpx = new gpxParser();
+        var gpx = new window.gpxParser();
         gpx.parse(file_content);
 
         // Calculate center of map coordinates
@@ -349,4 +352,4 @@ class Flight {
     }
 }
 
-window.Flight = Flight;
+export default Flight;
