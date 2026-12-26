@@ -542,6 +542,9 @@ function refresh_map(selectedFlight) {
             }).addTo(map);
         var zoom_control_container = zoom_control.getContainer();
         zoom_control_container.id = "zoom_control";
+
+        // Add measure tool once per map instance
+        window.createMeasureTool(map);
     }   
     // create a layer control with any base maps; overlays added later
     layerControl = L.control.layers(baseMaps).addTo(map);
@@ -631,9 +634,6 @@ function refresh_map(selectedFlight) {
     cursor.addTo(map);
 
     // var autorize_map_mousemove = true;
-
-    // Add measure tool 
-    window.createMeasureTool(map);
 
     if (!map_events_created) {
         map_events_created = true;

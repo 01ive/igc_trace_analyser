@@ -5,6 +5,11 @@ const resultDefaultHTML =  `<span>↔ <b>---</b></span>
                             <span>🪂 <b>---</b></span>`
 
 function createMeasureTool(map) {
+    if (!map || map._measureTool) {
+        return;
+    }
+    map._measureTool = true;
+
     const state = {
         active: false,
         points: [],
