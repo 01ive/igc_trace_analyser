@@ -316,12 +316,34 @@ function update_globals_infos(flight) {
     document.getElementById('elevation_max').innerHTML = flight.flight_info.elevation_max.toFixed(0) + "m";
     document.getElementById('over_takeoff_elevation').innerHTML = flight.flight_info.elevation_over_start.toFixed(0) + "m";
 
-    document.getElementById('score_total').innerHTML = flight.flight_info.score.total + "%";
-    document.getElementById('score_maintien').innerHTML = flight.flight_info.score.maintien + "%";
-    document.getElementById('score_thermique').innerHTML = flight.flight_info.score.thermique + "%";
-    document.getElementById('score_extraction').innerHTML = flight.flight_info.score.extraction + "%";
-    document.getElementById('score_xc').innerHTML = flight.flight_info.score.xc + "%";
-    document.getElementById('glide_index').innerHTML = flight.flight_info.glideIndex;
+    const score = flight.flight_info.score;
+    const glideIndex = flight.flight_info.glideIndex;
+    let tierClass = 'score-tier-low';
+    if (score.total >= 70) tierClass = 'score-tier-top';
+    else if (score.total >= 40) tierClass = 'score-tier-good';
+    else if (score.total >= 15) tierClass = 'score-tier-mid';
+
+    document.getElementById('score_widget_cell').innerHTML = `
+        <div class="score-widget">
+            <div class="score-header">
+                <span class="score-badge ${tierClass}">${score.total}/100</span>
+                <span class="score-glide">Glide ${glideIndex}x</span>
+            </div>
+            <div class="score-bar">
+                <span class="seg-maintien" style="width:${score.maintien}%"></span>
+                <span class="seg-thermique" style="width:${score.thermique}%"></span>
+                <span class="seg-extraction" style="width:${score.extraction}%"></span>
+                <span class="seg-xc" style="width:${score.xc}%"></span>
+            </div>
+            <div class="score-tooltip">
+                <div class="score-tooltip-title">Score : ${score.total}/100 · Glide ${glideIndex}x</div>
+                <div class="score-tooltip-row"><span><span class="score-dot maintien"></span>Maintien</span><strong>${score.maintien}/35</strong></div>
+                <div class="score-tooltip-row"><span><span class="score-dot thermique"></span>Thermique</span><strong>${score.thermique}/30</strong></div>
+                <div class="score-tooltip-row"><span><span class="score-dot extraction"></span>Extraction</span><strong>${score.extraction}/20</strong></div>
+                <div class="score-tooltip-row"><span><span class="score-dot xc"></span>XC</span><strong>${score.xc}/15</strong></div>
+            </div>
+        </div>
+    `;
 }
 
 /* =========================================================================================================== */
