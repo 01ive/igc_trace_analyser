@@ -292,6 +292,17 @@
 				const parts = file_url.split('/');
 				const name = parts[parts.length - 1].split('?')[0];
 				fetch(file_url)
+					.then(res => {
+						if (!res.ok) throw new Error(`HTTP ${res.status}`);
+						return res;
+					})
+					.catch(async (err) => {
+						if ('caches' in window) {
+							const cached = await caches.match(file_url);
+							if (cached) return cached;
+						}
+						throw err;
+					})
 					.then(res => res.blob())
 					.then(file_blob => {
 						const reader = new FileReader();
@@ -333,6 +344,15 @@
 		window.layerControl = L.control.layers(baseMaps, overlays).addTo(window.map);
 
 		window.createMeasureTool(window.map);
+
+		// Register Service Worker for offline trace analyser support
+		if ('serviceWorker' in navigator) {
+			window.addEventListener('load', () => {
+				navigator.serviceWorker
+					.register('./sw.js', { scope: './' })
+					.catch((err) => console.warn('[PWA] IGC analyser SW error:', err));
+			});
+		}
 	</script>
 </body>
 
