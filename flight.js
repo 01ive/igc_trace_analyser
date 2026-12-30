@@ -69,6 +69,8 @@ export class Flight {
         this.flight_info.elevation_start = 0;
         this.flight_info.elevation_stop = 0;
         this.comment = '';
+        this.score = null;
+        this.glideIndex = null;
     }
 
     load_file(file_content, file_name) {
@@ -356,8 +358,8 @@ export class Flight {
 
     process_flight_score() {
         const { score, glideIndex } = Flight.compute_score(this.flight_info);
-        this.flight_info.score = score;
-        this.flight_info.glideIndex = glideIndex;
+        this.score = score;
+        this.glideIndex = glideIndex;
     }
 }
 

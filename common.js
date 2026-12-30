@@ -98,8 +98,7 @@ function save_cmd() {
             if (window.self !== window.top) {
                 console.log("I am in an iframe!");
 
-                var new_flight_data = {};
-                new_flight_data = flight.flight_info;
+                var new_flight_data = { ...flight.flight_info };
                 new_flight_data.file_name = flight.file_name;
                 new_flight_data.site = flight.site;
                 new_flight_data.monitor = flight.monitor;
@@ -318,8 +317,8 @@ function update_globals_infos(flight) {
     document.getElementById('elevation_max').innerHTML = flight.flight_info.elevation_max.toFixed(0) + "m";
     document.getElementById('over_takeoff_elevation').innerHTML = flight.flight_info.elevation_over_start.toFixed(0) + "m";
 
-    const score = flight.flight_info.score;
-    const glideIndex = flight.flight_info.glideIndex;
+    const score = flight.score;
+    const glideIndex = flight.glideIndex;
     let tierClass = 'score-tier-low';
     if (score.total >= 70) tierClass = 'score-tier-top';
     else if (score.total >= 40) tierClass = 'score-tier-good';
