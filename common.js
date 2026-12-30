@@ -621,6 +621,12 @@ function refresh_map(selectedFlight) {
     var layerControl_container = layerControl.getContainer();
     layerControl_container.id = "layer_control";
 
+    // keep measure tool positioned below the layer control
+    const measureControlEl = map.getContainer().querySelector('.measure-control');
+    if (measureControlEl && measureControlEl.parentNode) {
+        measureControlEl.parentNode.appendChild(measureControlEl);
+    }
+
     // ensure weights are correct after drawing
     updatePolylineWeights();
 
