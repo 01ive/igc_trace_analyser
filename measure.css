@@ -44,6 +44,5 @@
 
 @media (max-width: 768px) {
     .measure-toggle:hover { background: #fff; }
-    .measure-control { margin-top: 42px; }
     .measure-panel { max-width: calc(100vw - 70px); }
 }

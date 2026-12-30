@@ -431,3 +431,27 @@ table, th, td {
 .score-dot.thermique { background: #ef4444; }
 .score-dot.extraction { background: #fb923c; }
 .score-dot.xc { background: #10b981; }
+
+/* ==========================================================================
+   RESPONSIVE MOBILE : évite la collision entre #control_buttons et la carto
+   ========================================================================== */
+@media (max-width: 768px) {
+    #control_buttons {
+        flex-wrap: wrap;
+        max-width: 100vw;
+    }
+
+    #my-file-selector,
+    #play_picture,
+    #speed_picture,
+    #visibility_picture,
+    #comment_picture,
+    #save_picture,
+    #view_3D_picture {
+        font-size: 32px;
+    }
+
+    .leaflet-top.leaflet-right {
+        top: 54px;
+    }
+}
