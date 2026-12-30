@@ -34,7 +34,7 @@ Based on `distance_max_from_start` (minus the minimum glide distance for a local
 
 This application relies mainly on
 * [leaflet](https://leafletjs.com/) for interactive map.
-* [plotly](https://plotly.com/) for graphs.
+* [Chart.js](https://www.chartjs.org/) for graphs.
 * [gpxparser](https://github.com/Luuka/GPXParser.js) for GPX files.
 
 It also integrates browser-ready adaptations of:

@@ -25,13 +25,13 @@ const APP_SHELL_URLS = [
 const CDN_URLS = [
     'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css',
     'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js',
-    'https://cdn.plot.ly/plotly-2.27.0.min.js',
+    'https://cdn.jsdelivr.net/npm/chart.js',
     'https://unpkg.com/gpxparser@3.0.8/dist/GPXParser.min.js'
 ];
 
 const CDN_HOSTS = new Set([
     'unpkg.com',
-    'cdn.plot.ly',
+    'cdn.jsdelivr.net',
     'cesium.com'
 ]);
 

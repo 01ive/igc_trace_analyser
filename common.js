@@ -200,9 +200,10 @@ function update_position(position_index) {
     
     // Update cursor in 2D view only if it exists
     if (cursor) {
-        latlng = new leaflet.LatLng(0, 0);
-        latlng.lat = paragliding_stats[position_index].latitude;
-        latlng.lng = paragliding_stats[position_index].longitude;
+        const latlng = L.latLng(
+            paragliding_stats[position_index].latitude,
+            paragliding_stats[position_index].longitude
+        );
         cursor.setLatLng(latlng);
     }
     
@@ -217,20 +218,21 @@ function update_position(position_index) {
     
     // Update info
     display_stats(paragliding_stats[position_index]);
-    // Update speed
-    gauge_data[0].value = paragliding_stats[position_index].speed;
-    Plotly.update('speed_gauge', gauge_data[0]);
-    // Update vario
-    vario_data[0].value = paragliding_stats[position_index].vertical_speed;
-    vario_data[0].delta.reference = paragliding_stats[(position_index==0 ? 0 : position_index-1)].vertical_speed;
-    Plotly.update('vario', vario_data[0]);
-    // Update elevation
-    let updt = {color: 'red'};
-    elevation_graph.layout.shapes[0].x0 = paragliding_stats[position_index].distance_total;
-    elevation_graph.layout.shapes[0].x1 = paragliding_stats[position_index].distance_total;
-    elevation_graph.layout.shapes[0].label.text = paragliding_stats[position_index].gpsAltitude.toPrecision(4) + 'm<br>' 
-        + (paragliding_stats[position_index].distance_total/1000).toPrecision(4) + 'km';
-    Plotly.restyle('elevation', updt);
+    // Update speed gauge (Chart.js)
+    update_speed_gauge(paragliding_stats[position_index].speed);
+    // Update vario digital display
+    const prevIdx = position_index == 0 ? 0 : position_index - 1;
+    update_vario_display(
+        paragliding_stats[position_index].vertical_speed,
+        paragliding_stats[prevIdx].vertical_speed
+    );
+    // Update elevation cursor (Chart.js)
+    if (elevation_chart) {
+        elevation_cursor.x = paragliding_stats[position_index].distance_total;
+        elevation_cursor.altText = paragliding_stats[position_index].gpsAltitude.toPrecision(4) + 'm';
+        elevation_cursor.distText = (paragliding_stats[position_index].distance_total / 1000).toPrecision(4) + 'km';
+        elevation_chart.update('none');
+    }
     // Update auto play index
     play_index = position_index;
 }
@@ -349,57 +351,94 @@ function update_globals_infos(flight) {
 /* =========================================================================================================== */
 /* ======================================== User Interface parameters ======================================== */
 /* =========================================================================================================== */
-// Speed gauge
-let gauge_data = [
-    {
-        domain: { x: [0, 1], y: [0, 1] },
-        value: 0,
-        title: { text: "Speed km/h", font: {size: 14} },
-        type: "indicator",
-        mode: "gauge+number",
-        gauge: {
-              axis: { range: [null, 60, 10] }
-        }
+// Chart.js instances & cursor state
+var elevation_chart = null;
+var speed_gauge_chart = null;
+var elevation_cursor = { x: 0, altText: '', distText: '' };
+var speed_gauge_value = 0;
+
+// Chart.js plugin: vertical dotted cursor line + altitude/distance label on elevation chart
+const elevationCursorPlugin = {
+    id: 'elevationCursor',
+    afterDatasetsDraw(chart) {
+        const { ctx, chartArea, scales } = chart;
+        if (!chartArea || !scales.x) return;
+        const xPixel = scales.x.getPixelForValue(elevation_cursor.x);
+        if (xPixel < chartArea.left || xPixel > chartArea.right) return;
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.setLineDash([4, 4]);
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 1;
+        ctx.moveTo(xPixel, chartArea.top);
+        ctx.lineTo(xPixel, chartArea.bottom);
+        ctx.stroke();
+
+        // Draw 2-line label near top of cursor line (flip to right if close to left edge)
+        ctx.setLineDash([]);
+        ctx.font = 'bold 10px Consolas, sans-serif';
+        ctx.fillStyle = '#0f172a';
+        const flipRight = (xPixel - chartArea.left) < 60;
+        ctx.textAlign = flipRight ? 'left' : 'right';
+        const textX = flipRight ? xPixel + 4 : xPixel - 4;
+        ctx.fillText(elevation_cursor.altText, textX, chartArea.top + 11);
+        ctx.fillText(elevation_cursor.distText, textX, chartArea.top + 23);
+        ctx.restore();
     }
-];
-let gauge_layout = { width: 150, height: 150,
-                        margin: {
-                            autoexpand: true,
-                            b: 0,
-                            l: 25,
-                            pad: 500,
-                            r: 25,
-                            t: 0 
-                        },
-                        paper_bgcolor:"rgba(0, 0, 0, 0)",
-                        plot_bgcolor:"rgba(0, 0, 0, 0)",
-                    };
-// Vario digital display
-let vario_data = [
-    {
-        title: { text: "Vario", font: { size: 14 } },
-        type: "indicator",
-        mode: "number+delta",
-        value: 300,
-        number: { suffix: " m/s", font: { size: 20 } },
-        delta: { position: "down", reference: 320, font: { size: 20 } },
-        domain: { x: [0, 1], y: [0, 1] }
-    }
-];
-let vario_layout = {
-    width: 120,
-    height: 120,
-    margin: { 
-                autoexpand: 0,
-                b: 0,
-                l: 25,
-                pad: 500,
-                r: 25,
-                t: 0 
-            },
-    paper_bgcolor:"rgba(0, 0, 0, 0)",
-    plot_bgcolor:"rgba(0, 0, 0, 0)",
 };
+
+// Chart.js plugin: center title & numeric readout inside semi-circular speed gauge
+const speedGaugeTextPlugin = {
+    id: 'speedGaugeText',
+    afterDraw(chart) {
+        const { ctx, chartArea } = chart;
+        if (!chartArea) return;
+        const cx = (chartArea.left + chartArea.right) / 2;
+        const bottom = chartArea.bottom;
+
+        ctx.save();
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#1e293b';
+        ctx.font = 'bold 12px Consolas, sans-serif';
+        ctx.fillText('Speed km/h', cx, chartArea.top + 12);
+        ctx.fillStyle = '#0f172a';
+        ctx.font = 'bold 20px Consolas, sans-serif';
+        ctx.fillText(Math.round(speed_gauge_value), cx, bottom - 8);
+        ctx.restore();
+    }
+};
+
+function update_speed_gauge(speed) {
+    speed_gauge_value = Number.isFinite(speed) ? Math.max(0, speed) : 0;
+    if (!speed_gauge_chart) return;
+    const clamped = Math.min(60, speed_gauge_value);
+    speed_gauge_chart.data.datasets[0].data = [clamped, Math.max(0, 60 - clamped)];
+    speed_gauge_chart.update('none');
+}
+
+function update_vario_display(currentVario, prevVario) {
+    const valEl = document.getElementById('vario_value');
+    const deltaEl = document.getElementById('vario_delta');
+    if (!valEl || !deltaEl) return;
+
+    const cur = Number.isFinite(currentVario) ? currentVario : 0;
+    const prev = Number.isFinite(prevVario) ? prevVario : cur;
+    const delta = cur - prev;
+
+    valEl.textContent = `${cur >= 0 ? '+' : ''}${cur.toFixed(1)} m/s`;
+    deltaEl.classList.remove('up', 'down', 'flat');
+    if (delta > 0.05) {
+        deltaEl.textContent = `▲ +${delta.toFixed(1)}`;
+        deltaEl.classList.add('up');
+    } else if (delta < -0.05) {
+        deltaEl.textContent = `▼ ${delta.toFixed(1)}`;
+        deltaEl.classList.add('down');
+    } else {
+        deltaEl.textContent = '• 0.0';
+        deltaEl.classList.add('flat');
+    }
+}
 // Create map layers
 var GeoportailFrance_plan = L.tileLayer('https://data.geopf.fr/wmts?REQUEST=GetTile&SERVICE=WMTS&VERSION=1.0.0&STYLE={style}&TILEMATRIXSET=PM&FORMAT={format}&LAYER=GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}', {
     attribution: '<a target="_blank" href="https://www.geoportail.gouv.fr/">Geoportail France</a>',
@@ -463,12 +502,14 @@ async function update_map(flight) {
         get_terrain_elevation(locations).then((elevations) => {
             flight.paragliding_info.set_terrain_elevation(elevations);
             flight.add_terrain_elevation_to_file_content();
-            elevation_graph = document.getElementById('elevation');
             // Refresh terrain elevation graph if this flight is currently active
-            if (flight === active_flight) {
-                Plotly.restyle(elevation_graph, {
-                    y: [elevations]
-                }, [1]);
+            if (flight === active_flight && elevation_chart) {
+                const [distData] = get_distance(flight.paragliding_info);
+                elevation_chart.data.datasets[1].data = distData.map((x, idx) => ({
+                    x: x,
+                    y: elevations[idx]
+                }));
+                elevation_chart.update('none');
             }
         });
     }
@@ -669,91 +710,184 @@ function refresh_map(selectedFlight) {
         map.fitBounds(selectedFlight._polyline.getBounds());
     }
 
-    // ===== graphs for selected flight =====
+    // ===== graphs for selected flight (Chart.js) =====
     let [elevation_data, elevation_min, elevation_max, terrain_elevation] = get_elevation(paragliding_stats);
     let [distance_data, distance_min, distance_max] = get_distance(paragliding_stats);
 
     let [speed_data, speed_data_min, speed_data_max] = get_speed(paragliding_stats);
     let [vertical_speed_data, vertical_speed_data_min, vertical_speed_data_max] = get_vertical_speed(paragliding_stats);
 
-    elevation_graph = document.getElementById('elevation');
-    Plotly.newPlot( elevation_graph, 
-                    [{x: distance_data, y: elevation_data, name: "elevation", hoverinfo: "none", yaxis: 'y4'}, // Defining y4 axis allows to have mouse hover linked to elevation_data
-                    {x: distance_data, y: terrain_elevation, name: "terrain", hoverinfo: "none"},
-                    {x: distance_data, y: speed_data, name: "speed", hoverinfo: "none", yaxis: 'y2', visible: 'legendonly'},
-                    {x: distance_data, y: vertical_speed_data, name: "vario", hoverinfo: "none", yaxis: 'y3', visible: 'legendonly'}
-                    ], 
-                    {	hovermode: "x",	// Allow to have smooth over
-                        shapes: [{
-                            type: 'line',
-                            x0: 0,
-                            y0: elevation_min-50,
-                            x1: 0,
-                            y1: elevation_max+50,
-                            line: {
-                                color: 'black',
-                                width: 1,
-                                dash: 'dot'
-                            },
-                            label: {
-                                text: elevation_data[0].toPrecision(4) + 'm<br>' 
-                                        + (paragliding_stats[0].distance_total/1000).toPrecision(4) + 'km',
-                                font: { size: 10, color: 'black' },
-                                textposition: 'end',
-                                textangle: 0,
-                                xanchor: "right",
-                                yanchor: "top"
-                                },
-                        }],
-                        xaxis: {
-                            range: [-(distance_max/10), distance_max+(distance_max/10)],
-                            showgrid: false
-                        },
-                        yaxis: {
-                            range: [elevation_min-50, elevation_max+50],
-                            showgrid: false,
-                        },
-                        yaxis2: {
-                            range: [speed_data_min-5, speed_data_max+5],
-                            showgrid: false
-                        },
-                        yaxis3: {
-                            range: [vertical_speed_data_min-1, vertical_speed_data_max+1],
-                            showgrid: false,
-                            visible: false,
-                            showline: false,
-                            linewidth: 0
-                        },
-                        yaxis4: {
-                            range: [elevation_min-50, elevation_max+50],
-                            showgrid: false
-                        },
-                        margin: {
-                            autoexpand: 0,
-                            b: 0,
-                            l: 10,
-                            pad: 100,
-                            r: 0,
-                            t: 0
-                        },
-                        paper_bgcolor:"rgba(0, 0, 0, 0)",
-                        plot_bgcolor:"rgba(0, 0, 0, 0)",
-                        legend: {
-                            x: 0,
-                            y: 1
-                        }
-                    },
-                    {   // config
-                        displayModeBar: false
+    const toXY = (arr) => distance_data.map((x, idx) => ({ x: x, y: arr[idx] }));
+
+    elevation_cursor.x = distance_data[0] || 0;
+    elevation_cursor.altText = elevation_data[0].toPrecision(4) + 'm';
+    elevation_cursor.distText = (paragliding_stats[0].distance_total / 1000).toPrecision(4) + 'km';
+
+    if (elevation_chart) {
+        elevation_chart.destroy();
+    }
+    const elevationCanvas = document.getElementById('elevation_canvas');
+    elevation_chart = new Chart(elevationCanvas, {
+        type: 'line',
+        data: {
+            datasets: [
+                {
+                    label: 'elevation',
+                    data: toXY(elevation_data),
+                    borderColor: '#1f77b4',
+                    backgroundColor: '#1f77b4',
+                    borderWidth: 2,
+                    pointRadius: 0,
+                    pointHoverRadius: 0,
+                    yAxisID: 'yElevation'
+                },
+                {
+                    label: 'terrain',
+                    data: toXY(terrain_elevation),
+                    borderColor: '#ff7f0e',
+                    backgroundColor: 'rgba(255, 127, 14, 0.18)',
+                    borderWidth: 1.5,
+                    fill: 'start',
+                    pointRadius: 0,
+                    pointHoverRadius: 0,
+                    yAxisID: 'yElevation'
+                },
+                {
+                    label: 'speed',
+                    data: toXY(speed_data),
+                    borderColor: '#2ca02c',
+                    backgroundColor: '#2ca02c',
+                    borderWidth: 1.5,
+                    pointRadius: 0,
+                    pointHoverRadius: 0,
+                    hidden: true,
+                    yAxisID: 'ySpeed'
+                },
+                {
+                    label: 'vario',
+                    data: toXY(vertical_speed_data),
+                    borderColor: '#d62728',
+                    backgroundColor: '#d62728',
+                    borderWidth: 1.5,
+                    pointRadius: 0,
+                    pointHoverRadius: 0,
+                    hidden: true,
+                    yAxisID: 'yVario'
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            animation: false,
+            parsing: false,
+            normalized: true,
+            interaction: {
+                mode: 'index',
+                axis: 'x',
+                intersect: false
+            },
+            onHover: (event, elements) => {
+                if (elements && elements.length > 0) {
+                    const idx = elements[0].index;
+                    if (idx !== play_index) {
+                        update_position(idx);
                     }
-                );
-    elevation_graph.on('plotly_hover', function(data){
-        update_position(data.points[0].pointIndex);
-        });
-        // Create speed graph
-    Plotly.newPlot('speed_gauge', gauge_data, gauge_layout, { displayModeBar: false });
-    // Create Vario
-    Plotly.newPlot('vario', vario_data, vario_layout, { displayModeBar: false });
+                }
+            },
+            onClick: (event, elements) => {
+                if (elements && elements.length > 0) {
+                    update_position(elements[0].index);
+                }
+            },
+            plugins: {
+                tooltip: { enabled: false },
+                legend: {
+                    position: 'top',
+                    align: 'start',
+                    labels: {
+                        boxWidth: 12,
+                        padding: 8,
+                        color: '#0f172a',
+                        font: { family: 'Consolas, sans-serif', size: 11, weight: 'bold' }
+                    }
+                }
+            },
+            scales: {
+                x: {
+                    type: 'linear',
+                    min: 0,
+                    max: distance_max,
+                    grid: { display: false },
+                    ticks: {
+                        color: '#0f172a',
+                        font: { size: 10 },
+                        callback: (val) => `${(val / 1000).toFixed(1)}km`
+                    }
+                },
+                yElevation: {
+                    position: 'left',
+                    min: elevation_min - 50,
+                    max: elevation_max + 50,
+                    grid: { display: false },
+                    ticks: {
+                        color: '#0f172a',
+                        font: { size: 10 },
+                        maxTicksLimit: 5
+                    }
+                },
+                ySpeed: {
+                    position: 'right',
+                    display: false,
+                    min: speed_data_min - 5,
+                    max: speed_data_max + 5,
+                    grid: { display: false }
+                },
+                yVario: {
+                    position: 'right',
+                    display: false,
+                    min: vertical_speed_data_min - 1,
+                    max: vertical_speed_data_max + 1,
+                    grid: { display: false }
+                }
+            }
+        },
+        plugins: [elevationCursorPlugin]
+    });
+
+    // Create speed gauge (Chart.js semi-circular doughnut)
+    if (speed_gauge_chart) {
+        speed_gauge_chart.destroy();
+    }
+    speed_gauge_value = paragliding_stats[0].speed || 0;
+    const clampedInitSpeed = Math.min(60, Math.max(0, speed_gauge_value));
+    speed_gauge_chart = new Chart(document.getElementById('speed_gauge_canvas'), {
+        type: 'doughnut',
+        data: {
+            datasets: [{
+                data: [clampedInitSpeed, Math.max(0, 60 - clampedInitSpeed)],
+                backgroundColor: ['#15803d', 'rgba(148, 163, 184, 0.35)'],
+                borderWidth: 0
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            animation: false,
+            rotation: -90,
+            circumference: 180,
+            cutout: '72%',
+            layout: { padding: { top: 18, bottom: 2, left: 6, right: 6 } },
+            plugins: {
+                legend: { display: false },
+                tooltip: { enabled: false }
+            }
+        },
+        plugins: [speedGaugeTextPlugin]
+    });
+
+    // Initialize vario display
+    update_vario_display(paragliding_stats[0].vertical_speed, paragliding_stats[0].vertical_speed);
 }
 
 /* =========================================================================================================== */

@@ -196,23 +196,75 @@ body {
     z-index: 1;
     background-color: rgba(255, 255, 255, 0.5);
     border-radius: 25px;
-    padding: 8px;
+    padding: 8px 12px 32px 12px;
+    box-sizing: border-box;
     visibility: hidden;
+}
+
+#elevation_canvas {
+    width: 100%;
+    height: 100%;
 }
 
 #speed_gauge {
     position: absolute;
     bottom: 20vh;
+    width: 150px;
+    height: 115px;
     z-index: 5;
     cursor: move;
+    background-color: rgba(255, 255, 255, 0.55);
+    border-radius: 12px;
+    padding: 6px;
+    box-sizing: border-box;
+    visibility: hidden;
 }
 
 #vario {
     position: absolute;
     bottom: 20vh;
     right: 0;
+    width: 120px;
+    padding: 8px 10px;
     z-index: 5;
     cursor: move;
+    background-color: rgba(255, 255, 255, 0.55);
+    border-radius: 12px;
+    text-align: center;
+    box-sizing: border-box;
+    visibility: hidden;
+}
+
+.vario-title {
+    font-size: 13px;
+    font-weight: bold;
+    color: #1e293b;
+    margin-bottom: 4px;
+}
+
+.vario-value {
+    font-size: 20px;
+    font-weight: bold;
+    color: #0f172a;
+    line-height: 1.2;
+}
+
+.vario-delta {
+    font-size: 15px;
+    font-weight: bold;
+    margin-top: 2px;
+}
+
+.vario-delta.up {
+    color: #15803d;
+}
+
+.vario-delta.down {
+    color: #dc2626;
+}
+
+.vario-delta.flat {
+    color: #475569;
 }
 
 #point_info {
